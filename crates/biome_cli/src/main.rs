@@ -4,9 +4,10 @@
 //!
 //! [website]: https://biomejs.dev
 
+#[cfg(not(target_family = "wasm"))]
+use biome_cli::open_transport;
 use biome_cli::{
-    BiomeCommand, CliDiagnostic, CliSession, biome_command, open_transport, setup_panic_handler,
-    to_color_mode,
+    BiomeCommand, CliDiagnostic, CliSession, biome_command, setup_panic_handler, to_color_mode,
 };
 use biome_console::{ConsoleExt, EnvConsole, markup};
 use biome_diagnostics::{Diagnostic, PrintDiagnostic, set_bottom_frame};
@@ -14,7 +15,6 @@ use biome_fs::OsFileSystem;
 use biome_service::workspace;
 use std::process::{ExitCode, Termination};
 use std::sync::Arc;
-use tokio::runtime::Runtime;
 
 #[cfg(target_os = "windows")]
 #[global_allocator]
@@ -60,8 +60,9 @@ fn run_workspace(console: &mut EnvConsole, command: BiomeCommand) -> Result<(), 
     // If the `--use-server` CLI flag is set, try to open a connection to an
     // existing Biome server socket
     let fs = OsFileSystem::default();
+    #[cfg(not(target_family = "wasm"))]
     let workspace = if command.should_use_server() {
-        let runtime = Runtime::new()?;
+        let runtime = tokio::runtime::Runtime::new()?;
         match open_transport(runtime)? {
             Some(transport) => workspace::client(transport, Box::new(fs))?,
             None => return Err(CliDiagnostic::server_not_running()),
@@ -70,6 +71,10 @@ fn run_workspace(console: &mut EnvConsole, command: BiomeCommand) -> Result<(), 
         let threads = command.get_threads();
         workspace::server(Arc::new(fs), threads)
     };
+    // The daemon/server transport is not available on wasm, so always run an
+    // in-process workspace server.
+    #[cfg(target_family = "wasm")]
+    let workspace = workspace::server(Arc::new(fs), command.get_threads());
 
     let session = CliSession::new(&*workspace, console)?;
     session.run(command)

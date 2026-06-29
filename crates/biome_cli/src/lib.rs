@@ -22,6 +22,7 @@ mod logging;
 mod panic;
 pub(crate) mod reporter;
 pub(crate) mod runner;
+#[cfg(not(target_family = "wasm"))]
 mod service;
 
 use crate::cli_options::ColorsArg;
@@ -40,6 +41,7 @@ pub use crate::runner::watcher::{Watcher, WatcherEvent};
 pub use diagnostics::CliDiagnostic;
 pub use panic::setup_panic_handler;
 pub use reporter::{DiagnosticsPayload, TraversalSummary};
+#[cfg(not(target_family = "wasm"))]
 pub use service::{SocketTransport, open_transport};
 
 pub(crate) const VERSION: &str = match option_env!("BIOME_VERSION") {
@@ -70,15 +72,19 @@ impl<'app> CliSession<'app> {
     pub fn run(self, command: BiomeCommand) -> Result<(), CliDiagnostic> {
         match command {
             BiomeCommand::Version(_) => commands::version::full_version(self),
+            #[cfg(not(target_family = "wasm"))]
             BiomeCommand::Upgrade => commands::upgrade::upgrade(self),
+            #[cfg(not(target_family = "wasm"))]
             BiomeCommand::Rage(cli_options, _, daemon_logs, formatter, linter) => {
                 commands::rage::rage(self, &cli_options, daemon_logs, formatter, linter)
             }
             BiomeCommand::Clean => commands::clean::clean(self),
+            #[cfg(not(target_family = "wasm"))]
             BiomeCommand::Start {
                 log_options,
                 watcher_options,
             } => commands::daemon::start(self, watcher_options, log_options),
+            #[cfg(not(target_family = "wasm"))]
             BiomeCommand::Stop => commands::daemon::stop(self),
             BiomeCommand::Check {
                 write,
@@ -271,6 +277,7 @@ impl<'app> CliSession<'app> {
             ),
             BiomeCommand::Explain { doc } => commands::explain::explain(self, doc),
             BiomeCommand::Init(emit_jsonc) => commands::init::init(self, emit_jsonc),
+            #[cfg(not(target_family = "wasm"))]
             BiomeCommand::LspProxy {
                 watcher_options,
                 stdio: _,
@@ -316,11 +323,13 @@ impl<'app> CliSession<'app> {
                     vcs_configuration,
                 }),
             ),
+            #[cfg(not(target_family = "wasm"))]
             BiomeCommand::RunServer {
                 stop_on_disconnect,
                 watcher_options,
                 log_options,
             } => commands::daemon::run_server(stop_on_disconnect, watcher_options, log_options),
+            #[cfg(not(target_family = "wasm"))]
             BiomeCommand::PrintSocket => commands::daemon::print_socket(),
             BiomeCommand::WhereAmI => {
                 if let Ok(path) = env::current_exe() {

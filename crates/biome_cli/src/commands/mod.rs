@@ -37,6 +37,7 @@ use biome_fs::FileSystem;
 use biome_service::configuration::LoadedConfiguration;
 use biome_service::documentation::Doc;
 use biome_service::workspace::{FixFileMode, SearchLanguage};
+#[cfg(not(target_family = "wasm"))]
 use biome_service::{WatcherOptions, watcher_options};
 use bpaf::Bpaf;
 use std::ffi::OsString;
@@ -44,16 +45,31 @@ use std::ffi::OsString;
 pub(crate) mod check;
 pub(crate) mod ci;
 pub(crate) mod clean;
+#[cfg(not(target_family = "wasm"))]
 pub(crate) mod daemon;
 pub(crate) mod explain;
 pub(crate) mod format;
 pub(crate) mod init;
 pub(crate) mod lint;
 pub(crate) mod migrate;
+#[cfg(not(target_family = "wasm"))]
 pub(crate) mod rage;
 pub(crate) mod search;
+#[cfg(not(target_family = "wasm"))]
 pub(crate) mod upgrade;
 pub(crate) mod version;
+
+/// Returns the directory where the Biome daemon writes its log files.
+///
+/// Defined here (rather than in the daemon module) because it is also used by
+/// commands that are available without the daemon, such as `clean` and
+/// `explain`.
+pub(crate) fn default_biome_log_path() -> camino::Utf8PathBuf {
+    match std::env::var_os("BIOME_LOG_PATH") {
+        Some(directory) => camino::Utf8PathBuf::from(directory.as_os_str().to_str().unwrap()),
+        None => biome_fs::ensure_cache_dir().join("biome-logs"),
+    }
+}
 
 #[derive(Debug, Clone, Bpaf)]
 #[bpaf(options, version(VERSION))]
@@ -76,9 +92,11 @@ pub enum BiomeCommand {
     ///
     /// This command doesn't work for Biome binaries distributed through NPM. Use
     /// your package manager to upgrade the `@biomejs/biome ` package instead.
+    #[cfg(not(target_family = "wasm"))]
     #[bpaf(command)]
     Upgrade,
 
+    #[cfg(not(target_family = "wasm"))]
     #[bpaf(command)]
     /// Prints information for debugging.
     Rage(
@@ -95,6 +113,7 @@ pub enum BiomeCommand {
         bool,
     ),
     /// Starts the Biome daemon server process.
+    #[cfg(not(target_family = "wasm"))]
     #[bpaf(command)]
     Start {
         #[bpaf(external(log_options))]
@@ -105,6 +124,7 @@ pub enum BiomeCommand {
     },
 
     /// Stops the Biome daemon server process.
+    #[cfg(not(target_family = "wasm"))]
     #[bpaf(command)]
     Stop,
 
@@ -541,6 +561,7 @@ pub enum BiomeCommand {
         bool,
     ),
     /// Acts as a server for the Language Server Protocol over stdin/stdout.
+    #[cfg(not(target_family = "wasm"))]
     #[bpaf(command("lsp-proxy"))]
     LspProxy {
         /// Bogus argument to make the command work with vscode-languageclient
@@ -656,6 +677,7 @@ pub enum BiomeCommand {
     /// Cleans the logs emitted by the daemon.
     Clean,
 
+    #[cfg(not(target_family = "wasm"))]
     #[bpaf(command("__run_server"), hide)]
     RunServer {
         #[bpaf(external(log_options))]
@@ -667,6 +689,7 @@ pub enum BiomeCommand {
         #[bpaf(external(watcher_options))]
         watcher_options: WatcherOptions,
     },
+    #[cfg(not(target_family = "wasm"))]
     #[bpaf(command("__print_socket"), hide)]
     PrintSocket,
 
@@ -701,23 +724,22 @@ impl BiomeCommand {
     const fn cli_options(&self) -> Option<&CliOptions> {
         match self {
             Self::Version(cli_options)
-            | Self::Rage(cli_options, ..)
             | Self::Check { cli_options, .. }
             | Self::Lint { cli_options, .. }
             | Self::Ci { cli_options, .. }
             | Self::Format { cli_options, .. }
             | Self::Migrate { cli_options, .. }
             | Self::Search { cli_options, .. } => Some(cli_options),
+            #[cfg(not(target_family = "wasm"))]
+            Self::Rage(cli_options, ..) => Some(cli_options),
+            Self::Init(_) | Self::Explain { .. } | Self::Clean { .. } | Self::WhereAmI => None,
+            #[cfg(not(target_family = "wasm"))]
             Self::LspProxy { .. }
             | Self::Upgrade
             | Self::Start { .. }
             | Self::Stop
-            | Self::Init(_)
-            | Self::Explain { .. }
             | Self::RunServer { .. }
-            | Self::Clean { .. }
             | Self::PrintSocket => None,
-            Self::WhereAmI => None,
         }
     }
 
@@ -728,19 +750,21 @@ impl BiomeCommand {
             | Self::Ci { log_options, .. }
             | Self::Format { log_options, .. }
             | Self::Migrate { log_options, .. }
-            | Self::Rage(_, log_options, ..)
             | Self::Search { log_options, .. } => Some(log_options),
+            #[cfg(not(target_family = "wasm"))]
+            Self::Rage(_, log_options, ..) => Some(log_options),
             Self::Version(_)
-            | Self::Upgrade
+            | Self::Init(_)
+            | Self::Explain { .. }
+            | Self::Clean { .. }
+            | Self::WhereAmI => None,
+            #[cfg(not(target_family = "wasm"))]
+            Self::Upgrade
             | Self::LspProxy { .. }
             | Self::Start { .. }
             | Self::Stop
-            | Self::Init(_)
-            | Self::Explain { .. }
             | Self::RunServer { .. }
-            | Self::Clean { .. }
             | Self::PrintSocket => None,
-            Self::WhereAmI => None,
         }
     }
 

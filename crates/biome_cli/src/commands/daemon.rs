@@ -10,7 +10,7 @@ use biome_service::{
     TransportError, Watcher, WatcherOptions, WorkspaceError, workspace::WorkspaceClient,
 };
 use camino::Utf8PathBuf;
-use std::{env, fs, process};
+use std::{fs, process};
 use tokio::io;
 use tokio::runtime::Runtime;
 use tracing::subscriber::Interest;
@@ -185,7 +185,7 @@ pub(crate) fn read_most_recent_log_file(
     log_path: Option<Utf8PathBuf>,
     log_file_name_prefix: String,
 ) -> io::Result<Option<String>> {
-    let biome_log_path = log_path.unwrap_or(default_biome_log_path());
+    let biome_log_path = log_path.unwrap_or(super::default_biome_log_path());
 
     let most_recent = fs::read_dir(biome_log_path)?
         .flatten()
@@ -235,13 +235,6 @@ fn setup_tracing_subscriber(log_path: Utf8PathBuf, log_file_name_prefix: String)
                 .with_filter(LoggingFilter),
         )
         .init();
-}
-
-pub fn default_biome_log_path() -> Utf8PathBuf {
-    match env::var_os("BIOME_LOG_PATH") {
-        Some(directory) => Utf8PathBuf::from(directory.as_os_str().to_str().unwrap()),
-        None => biome_fs::ensure_cache_dir().join("biome-logs"),
-    }
 }
 
 /// Tracing filter enabling:

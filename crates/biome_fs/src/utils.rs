@@ -1,6 +1,5 @@
 use std::{
     borrow::Cow,
-    env,
     fs::{self, FileType},
     io::ErrorKind as IoErrorKind,
     path,
@@ -22,7 +21,7 @@ pub fn ensure_cache_dir() -> Utf8PathBuf {
         // Mac: /Users/Alice/Library/Caches/dev.biomejs.biome
         let cache_dir = proj_dirs.cache_dir().to_path_buf();
         if let Err(err) = fs::create_dir_all(&cache_dir) {
-            let temp_dir = env::temp_dir();
+            let temp_dir = temp_dir();
             warn!(
                 "Failed to create local cache directory {cache_dir:?} due to error: {err}, fallback to {temp_dir:?}"
             );
@@ -31,10 +30,23 @@ pub fn ensure_cache_dir() -> Utf8PathBuf {
             cache_dir
         }
     } else {
-        env::temp_dir()
+        temp_dir()
     };
 
     Utf8PathBuf::from_path_buf(path).expect("Failed to parse cache directory path")
+}
+
+/// Returns a directory suitable for temporary/cache files.
+#[cfg(not(target_family = "wasm"))]
+fn temp_dir() -> std::path::PathBuf {
+    std::env::temp_dir()
+}
+
+/// `std::env::temp_dir` is not implemented on WASI and panics when called, so
+/// fall back to a cache directory relative to the current working directory.
+#[cfg(target_family = "wasm")]
+fn temp_dir() -> std::path::PathBuf {
+    std::path::PathBuf::from(".biome-cache")
 }
 
 /// Normalizes the given `path` without requiring filesystem access.

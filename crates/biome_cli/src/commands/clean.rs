@@ -1,4 +1,4 @@
-use crate::commands::daemon::default_biome_log_path;
+use crate::commands::default_biome_log_path;
 use crate::{CliDiagnostic, CliSession};
 use biome_flags::biome_env;
 use camino::Utf8PathBuf;
